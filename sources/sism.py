@@ -8,6 +8,8 @@ from bs4 import BeautifulSoup
 # '게시물 없음' 문구 (공백 제거 기준)
 EMPTY_MARKS = ("게시물이없습니다", "글이없습니다")
 
+CHALLENGE_MARK = "cupid.js"      # 접속 확인 화면에 들어 있는 스크립트 이름
+
 
 def text_of(node, selector):
     el = node.select_one(selector)
@@ -41,15 +43,33 @@ def to_html(body):
     return "\n".join(chunks)
 
 
-def fetch(cfg):
-    url = cfg["url"]
-    parts = urlparse(url)
-    origin = f"{parts.scheme}://{parts.netloc}"
-    bo = parse_qs(parts.query).get("bo_table", [""])[0]
+def get_body_browser(url, origin, bo):
+    """브라우저로 접속 확인(JS)을 통과한 뒤, 같은 세션으로 목록을 받는다."""
+    from playwright.sync_api import sync_playwright   # 필요할 때만 불러옴
 
-    id_query = re.compile(r"[?&]wr_id=(\d+)")
-    id_path = re.compile(rf"/{re.escape(bo)}/(\d+)(?:[?#]|$)")   # 짧은 주소 설정 대비
+    referer = f"{origin}/bbs/board.php?bo_table={bo}"
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        try:
+            ctx = browser.new_context(locale="ko-KR")
+            page = ctx.new_page()
+            page.goto(referer, wait_until="networkidle", timeout=60000)
+            body = ""
+            for _ in range(3):
+                resp = ctx.request.get(
+                    url,
+                    headers={"X-Requested-With": "XMLHttpRequest", "Referer": referer},
+                )
+                body = resp.text()
+                if "wr_id" in body or CHALLENGE_MARK not in body:
+                    break
+                page.wait_for_timeout(2000)
+            return body
+        finally:
+            browser.close()
 
+
+def get_body(url, origin, bo):
     r = requests.get(
         url,
         headers={
@@ -64,16 +84,30 @@ def fetch(cfg):
     r.raise_for_status()
     if not r.encoding or r.encoding.lower() == "iso-8859-1":
         r.encoding = r.apparent_encoding           # 한글 깨짐 방지
+    body = r.text
 
-    html = to_html(r.text)
+    if "wr_id" in body or CHALLENGE_MARK not in body:
+        return body
+    print("접속 확인 화면을 받아 브라우저로 다시 시도합니다.")
+    return get_body_browser(url, origin, bo)
+
+
+def fetch(cfg):
+    url = cfg["url"]
+    parts = urlparse(url)
+    origin = f"{parts.scheme}://{parts.netloc}"
+    bo = parse_qs(parts.query).get("bo_table", [""])[0]
+
+    id_query = re.compile(r"[?&]wr_id=(\d+)")
+    id_path = re.compile(rf"/{re.escape(bo)}/(\d+)(?:[?#]|$)")   # 짧은 주소 설정 대비
+
+    body = get_body(url, origin, bo)
+    html = to_html(body)
     soup = BeautifulSoup(html, "html.parser")
 
-    # ---- 진단 출력 (정상 확인 후 삭제) ----
-    print("상태코드:", r.status_code, "| 길이:", len(r.text),
-          "| 형식:", r.headers.get("Content-Type"))
-    print("wr_id 횟수:", html.count("wr_id"))
-    print("앞부분:", r.text[:200].replace("\n", " "))
-    # ---------------------------------------
+    print("응답 길이:", len(body), "| wr_id 횟수:", html.count("wr_id"))
+    if "wr_id" not in html:
+        print("앞부분:", body[:200].replace("\n", " "))
 
     scope = soup.select_one("div.list-area") or soup
     items = {}
