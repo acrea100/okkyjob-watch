@@ -25,12 +25,6 @@
       "profile": "0"
     }
   },
-  // "sism": {
-  //   "enabled": true,
-  //   "bo_table": "guin",
-  //   "sca": "개발",
-  //   "do": ["대구", "경북"]
-  // }
   "sism": {
     "enabled": true,
     "url": "https://sism.co.kr/bbs/ajax_board.php?bo_table=guin&sca=%EA%B0%9C%EB%B0%9C&sop=and&page=&type=&company_id=&unique_code=&area1=&area2=&seoul_all=&kyoung_all=&do%5B%5D=%EB%8C%80%EA%B5%AC&do%5B%5D=%EA%B2%BD%EB%B6%81&sfl=wr_subject%7C%7Cwr_content&stx="
