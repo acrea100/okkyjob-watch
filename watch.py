@@ -15,6 +15,7 @@ SEEN_DIR = Path("seen")
 SOURCES = {            # 모듈 이름: 알림에 표시할 사이트 이름
     "okky": "OKKY",
     "jobkorea": "잡코리아",
+    "sism": "SISM",    
 }
 
 

@@ -24,5 +24,11 @@
       "confirm": "0",
       "profile": "0"
     }
+  },
+  "sism": {
+  "enabled": true,
+  "bo_table": "guin",
+  "sca": "개발",
+  "do": ["대구", "경북"]
   }
 }
